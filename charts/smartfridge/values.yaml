@@ -16,7 +16,7 @@ redis:
       memory: 128Mi
 
 rabbitmq:
-  enabled: false
+  enabled: true
   image: rabbitmq:4.3.8-alpine
   storage: 1Gi
   resources:
