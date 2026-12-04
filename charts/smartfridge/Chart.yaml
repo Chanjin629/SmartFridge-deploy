@@ -1,0 +1,6 @@
+apiVersion: v2
+name: smartfridge
+description: SmartFridge 백엔드 (Spring Boot, Redis, RabbitMQ)
+type: application
+# 차트 구조를 바꿀 때 올린다. 앱 버전(이미지 태그)은 values.yaml의 app.image.tag
+version: 0.1.0

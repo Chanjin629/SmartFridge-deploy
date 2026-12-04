@@ -1,0 +1,44 @@
+# SmartFridge 배포 값. 여기 값만 바꾸면 Argo CD가 클러스터에 반영한다.
+# 하나씩 켜며 메모리를 잰다: redis → (비밀값, rabbitmq) → app
+
+# 비밀값을 담은 Secret 이름 (templates/sealed-secret.yaml이 만든다)
+secretName: smartfridge-secrets
+
+redis:
+  enabled: true
+  image: redis:8.10.3-alpine
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 10m
+      memory: 32Mi
+    limits:
+      memory: 128Mi
+
+rabbitmq:
+  enabled: false
+  image: rabbitmq:4.3.8-alpine
+  storage: 1Gi
+  resources:
+    requests:
+      cpu: 20m
+      memory: 128Mi
+    limits:
+      memory: 320Mi
+
+app:
+  enabled: false
+  image:
+    repository: ghcr.io/youngkwank/smartfridge-be
+    # 새 버전 배포 = 앱 저장소 main 커밋 SHA로 바꾸고 push
+    tag: 550a963930a5639368dc17f1b9ab955a7a243bc9
+  inviteBaseUrl: https://www.smart-fridge.cloud/invite
+  resources:
+    requests:
+      cpu: 100m
+      memory: 450Mi
+    limits:
+      memory: 550Mi
+
+# 디스크를 만드는 StorageClass (k3s 기본)
+storageClass: local-path

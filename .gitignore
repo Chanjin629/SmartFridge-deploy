@@ -1,0 +1,4 @@
+# 비밀값 원문은 절대 올리지 않는다. 잠근 sealed-secret.yaml만 올린다
+*.env
+*secret*.txt
+secrets/

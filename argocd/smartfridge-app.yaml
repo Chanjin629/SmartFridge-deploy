@@ -1,0 +1,25 @@
+# Argo CD에 "이 저장소의 Helm 차트를 smartfridge 네임스페이스에 맞춰라"라고 등록한다
+# 처음 한 번만 kubectl apply -f argocd/smartfridge-app.yaml
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: smartfridge
+  namespace: argocd
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/Chanjin629/SmartFridge-deploy.git
+    targetRevision: main
+    path: charts/smartfridge
+    helm:
+      valueFiles:
+        - values.yaml
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: smartfridge
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
