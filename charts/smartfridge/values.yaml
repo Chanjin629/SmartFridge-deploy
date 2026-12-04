@@ -27,7 +27,7 @@ rabbitmq:
       memory: 320Mi
 
 app:
-  enabled: false
+  enabled: true
   image:
     repository: ghcr.io/youngkwank/smartfridge-be
     # 새 버전 배포 = 앱 저장소 main 커밋 SHA로 바꾸고 push
