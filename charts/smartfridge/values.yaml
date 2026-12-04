@@ -4,6 +4,11 @@
 # 비밀값을 담은 Secret 이름 (templates/sealed-secret.yaml이 만든다)
 secretName: smartfridge-secrets
 
+# Spring, Redis, RabbitMQ를 띄울 노드. 2번 서버(일꾼)에 k3s agent 설치 때 붙인 이름표
+# 1번 서버(k3s 본체, Argo CD 등)와 메모리를 나눠 쓰지 않게 한다
+nodeSelector:
+  smartfridge.io/role: app
+
 redis:
   enabled: true
   image: redis:8.10.3-alpine

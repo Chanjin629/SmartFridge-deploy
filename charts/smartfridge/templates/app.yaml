@@ -30,6 +30,10 @@ spec:
       labels:
         app: smartfridge
     spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
       terminationGracePeriodSeconds: 45
       containers:
         - name: app
