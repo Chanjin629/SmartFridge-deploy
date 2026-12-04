@@ -44,6 +44,10 @@ spec:
               value: {{ .Values.app.inviteBaseUrl | quote }}
             - name: TZ
               value: Asia/Seoul
+            {{- with .Values.app.datasourceUrl }}
+            - name: SPRING_DATASOURCE_URL
+              value: {{ . | quote }}
+            {{- end }}
           resources:
             {{- toYaml .Values.app.resources | nindent 12 }}
           # 기동이 느린 서버라 최대 5분까지 기다린다. 그동안 liveness는 검사하지 않는다
