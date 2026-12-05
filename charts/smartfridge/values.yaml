@@ -48,5 +48,15 @@ app:
     limits:
       memory: 550Mi
 
+# 외부 입구와 HTTPS 인증서 (7단계)
+# 가비아 DNS에 host → 1번 서버 Elastic IP A 레코드가 있어야 인증서가 발급된다
+ingress:
+  enabled: true
+  host: server.smart-fridge.cloud
+  className: traefik
+  tlsSecretName: server-smart-fridge-cloud-tls
+  clusterIssuer: letsencrypt-prod
+  acmeServer: https://acme-v02.api.letsencrypt.org/directory
+
 # 디스크를 만드는 StorageClass (k3s 기본)
 storageClass: local-path

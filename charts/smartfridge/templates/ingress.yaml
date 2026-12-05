@@ -1,0 +1,27 @@
+{{- if .Values.ingress.enabled }}
+# 외부 입구: https://<host> → Traefik → smartfridge-service(Spring)
+# cert-manager가 아래 annotation을 보고 인증서를 발급해 tls.secretName에 넣고, 만료 전에 알아서 갱신한다
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: smartfridge-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ .Values.ingress.host }}
+      secretName: {{ .Values.ingress.tlsSecretName }}
+  rules:
+    - host: {{ .Values.ingress.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: smartfridge-service
+                port:
+                  number: 80
+{{- end }}

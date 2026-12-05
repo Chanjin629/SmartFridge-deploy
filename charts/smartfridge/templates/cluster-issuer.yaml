@@ -1,0 +1,18 @@
+{{- if .Values.ingress.enabled }}
+# Let's Encrypt 인증서 발급처. 클러스터 전체에 하나 (네임스페이스 없음)
+# HTTP-01: Let's Encrypt가 http://<도메인>/.well-known/acme-challenge/... 로 접속해 도메인 주인인지 확인한다
+# 이메일은 넣지 않는다 (공개 저장소. Let's Encrypt는 만료 안내 메일도 보내지 않는다)
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ .Values.ingress.clusterIssuer }}
+spec:
+  acme:
+    server: {{ .Values.ingress.acmeServer }}
+    privateKeySecretRef:
+      name: {{ .Values.ingress.clusterIssuer }}-account-key
+    solvers:
+      - http01:
+          ingress:
+            ingressClassName: {{ .Values.ingress.className }}
+{{- end }}
