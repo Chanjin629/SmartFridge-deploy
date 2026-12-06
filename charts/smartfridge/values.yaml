@@ -48,6 +48,22 @@ app:
     limits:
       memory: 550Mi
 
+# 프론트(nginx). 첫 이미지가 생기기 전까지 꺼 둔다 (이미지 없이 켜면 Pod가 이미지를 못 받아 멈춘다)
+# tag는 프론트 저장소 CI가 main push 때 커밋 SHA로 바꾼다
+frontend:
+  enabled: false
+  image:
+    repository: ghcr.io/youngkwank/smartfridge-fe
+    tag: ""
+  host: www.smart-fridge.cloud
+  tlsSecretName: www-smart-fridge-cloud-tls
+  resources:
+    requests:
+      cpu: 10m
+      memory: 16Mi
+    limits:
+      memory: 64Mi
+
 # 외부 입구와 HTTPS 인증서 (7단계)
 # 가비아 DNS에 host → 1번 서버 Elastic IP A 레코드가 있어야 인증서가 발급된다
 ingress:
