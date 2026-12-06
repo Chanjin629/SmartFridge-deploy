@@ -54,7 +54,7 @@ frontend:
   enabled: false
   image:
     repository: ghcr.io/youngkwank/smartfridge-fe
-    tag: ""
+    tag: 9ad3080e7d54bde6829e300edba2ca13bb872fa9
   host: www.smart-fridge.cloud
   tlsSecretName: www-smart-fridge-cloud-tls
   resources:
