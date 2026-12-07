@@ -1,0 +1,36 @@
+name: chart lint
+
+# 차트를 고친 PR과 main push마다 Helm 차트를 검사한다
+# 앱 저장소 CI의 [배포] 커밋(tag 한 줄)도 main push라서 검사된다 (막지는 못하고 알려만 준다)
+on:
+  pull_request:
+    paths:
+      - 'charts/**'
+      - '.github/workflows/lint.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'charts/**'
+      - '.github/workflows/lint.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: v4.3.2
+
+      # 문법, 빠진 값, 템플릿 오류
+      - name: helm lint
+        run: helm lint --strict charts/smartfridge
+
+      # 실제로 Kubernetes yaml이 만들어지는지 (Argo CD가 하는 일과 같다)
+      - name: helm template
+        run: helm template smartfridge charts/smartfridge > /dev/null
