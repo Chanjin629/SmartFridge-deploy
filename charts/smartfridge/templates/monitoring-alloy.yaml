@@ -1,0 +1,153 @@
+{{- if .Values.monitoring.enabled }}
+{{- $a := .Values.monitoring.alloy }}
+# Alloy: Spring Pod 로그(stdout, logstash JSON)를 k8s API로 읽어 Loki로 보낸다
+# 로컬 대시보드와 같게 job="smartfridge" 라벨을 붙이고, JSON의 level을 라벨로 만든다
+# 권한은 이 네임스페이스의 Pod 목록과 로그 읽기만 준다
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: alloy
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: alloy-pod-logs
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: alloy-pod-logs
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: alloy-pod-logs
+subjects:
+  - kind: ServiceAccount
+    name: alloy
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: alloy-config
+data:
+  config.alloy: |
+    // Spring Pod만 찾는다 (app=smartfridge)
+    discovery.kubernetes "app" {
+      role = "pod"
+      namespaces {
+        names = [{{ .Release.Namespace | quote }}]
+      }
+      selectors {
+        role  = "pod"
+        label = "app=smartfridge"
+      }
+    }
+
+    discovery.relabel "app" {
+      targets = discovery.kubernetes.app.targets
+      // 포트마다 대상이 하나씩 생기므로 http 포트 하나만 남긴다 (로그 중복 방지)
+      rule {
+        source_labels = ["__meta_kubernetes_pod_container_port_name"]
+        regex         = "http"
+        action        = "keep"
+      }
+      rule {
+        target_label = "job"
+        replacement  = "smartfridge"
+      }
+      rule {
+        source_labels = ["__meta_kubernetes_pod_name"]
+        target_label  = "pod"
+      }
+    }
+
+    loki.source.kubernetes "app" {
+      targets    = discovery.relabel.app.output
+      forward_to = [loki.process.app.receiver]
+    }
+
+    loki.process "app" {
+      stage.json {
+        expressions = { level = "level", ts = "\"@timestamp\"" }
+      }
+      stage.timestamp {
+        source = "ts"
+        format = "RFC3339Nano"
+      }
+      // 라벨은 값 종류가 적은 것만 (requestId, memberId는 json 필터로 검색)
+      stage.labels {
+        values = { level = "" }
+      }
+      forward_to = [loki.write.default.receiver]
+    }
+
+    loki.write "default" {
+      endpoint {
+        url = "http://loki-service:3100/loki/api/v1/push"
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: alloy
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: alloy
+  template:
+    metadata:
+      labels:
+        app: alloy
+      annotations:
+        checksum/config: {{ $a | toJson | sha256sum }}
+    spec:
+      serviceAccountName: alloy
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: alloy
+          image: {{ $a.image }}
+          args:
+            - run
+            - --server.http.listen-addr=0.0.0.0:12345
+            - --storage.path=/var/lib/alloy/data
+            - --disable-reporting
+            - /etc/alloy/config.alloy
+          env:
+            - name: GOMEMLIMIT
+              value: {{ printf "%dMiB" (div (mul (trimSuffix "Mi" $a.resources.limits.memory | atoi) 8) 10) | quote }}
+          ports:
+            - name: http
+              containerPort: 12345
+          resources:
+            {{- toYaml $a.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /-/ready
+              port: 12345
+            periodSeconds: 15
+          volumeMounts:
+            - name: config
+              mountPath: /etc/alloy
+            - name: data
+              mountPath: /var/lib/alloy/data
+      volumes:
+        - name: config
+          configMap:
+            name: alloy-config
+        # 어디까지 읽었는지 기록. 재시작하면 최근 로그를 다시 보낼 수 있다 (Loki가 중복을 받아도 문제없음)
+        - name: data
+          emptyDir: {}
+{{- end }}

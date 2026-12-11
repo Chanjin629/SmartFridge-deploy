@@ -1,0 +1,178 @@
+{{- if .Values.monitoring.enabled }}
+{{- $g := .Values.monitoring.grafana }}
+# Grafana: https://<grafana.host>에서 로그인해서 본다 (익명 접속, 회원가입 끔)
+# 데이터소스(Prometheus, Loki)와 대시보드(files/grafana/smartfridge.json)는 자동 등록된다
+# 대시보드 원본은 백엔드 저장소 monitoring/grafana/dashboards/smartfridge.json. 바꾸면 여기에도 복사한다
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-provisioning
+data:
+  datasources.yaml: |
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-service:9090
+        isDefault: true
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki-service:3100
+  dashboards.yaml: |
+    apiVersion: 1
+    providers:
+      - name: smartfridge
+        folder: SmartFridge
+        type: file
+        options:
+          path: /etc/grafana/dashboards
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: grafana-dashboards
+data:
+  smartfridge.json: |-
+    {{- .Files.Get "files/grafana/smartfridge.json" | nindent 4 }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana-service
+spec:
+  type: ClusterIP
+  selector:
+    app: grafana
+  ports:
+    - name: http
+      port: 80
+      targetPort: 3000
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: grafana
+spec:
+  serviceName: grafana-service
+  replicas: 1
+  selector:
+    matchLabels:
+      app: grafana
+  template:
+    metadata:
+      labels:
+        app: grafana
+      annotations:
+        checksum/dashboards: {{ .Files.Get "files/grafana/smartfridge.json" | sha256sum }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: grafana
+          image: {{ $g.image }}
+          env:
+            - name: GF_SERVER_ROOT_URL
+              value: "https://{{ $g.host }}"
+            - name: GF_SECURITY_ADMIN_USER
+              value: admin
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $g.secretName }}
+                  key: admin-password
+            - name: GF_SECURITY_COOKIE_SECURE
+              value: "true"
+            - name: GF_SECURITY_DISABLE_GRAVATAR
+              value: "true"
+            - name: GF_AUTH_ANONYMOUS_ENABLED
+              value: "false"
+            - name: GF_USERS_ALLOW_SIGN_UP
+              value: "false"
+            # Grafana 자체 /metrics는 기본으로 열려 있어서 끈다 (외부에 공개되는 주소라서)
+            - name: GF_METRICS_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+            - name: GF_NEWS_NEWS_FEED_ENABLED
+              value: "false"
+            - name: GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH
+              value: /etc/grafana/dashboards/smartfridge.json
+            - name: GOMEMLIMIT
+              value: {{ printf "%dMiB" (div (mul (trimSuffix "Mi" $g.resources.limits.memory | atoi) 8) 10) | quote }}
+          ports:
+            - name: http
+              containerPort: 3000
+          resources:
+            {{- toYaml $g.resources | nindent 12 }}
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            periodSeconds: 15
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: 3000
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          volumeMounts:
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/datasources/datasources.yaml
+              subPath: datasources.yaml
+            - name: provisioning
+              mountPath: /etc/grafana/provisioning/dashboards/dashboards.yaml
+              subPath: dashboards.yaml
+            - name: dashboards
+              mountPath: /etc/grafana/dashboards
+            - name: data
+              mountPath: /var/lib/grafana
+      volumes:
+        - name: provisioning
+          configMap:
+            name: grafana-provisioning
+        - name: dashboards
+          configMap:
+            name: grafana-dashboards
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: ["ReadWriteOnce"]
+        storageClassName: {{ .Values.storageClass }}
+        resources:
+          requests:
+            storage: {{ $g.storage }}
+---
+# 외부 입구: https://<grafana.host> → Traefik → grafana-service
+# 인증서는 백엔드와 같은 ClusterIssuer로 발급한다 (templates/cluster-issuer.yaml, ingress.enabled 필요)
+# 가비아 DNS에 grafana A 레코드가 있어야 인증서가 발급된다
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: grafana-ingress
+  annotations:
+    cert-manager.io/cluster-issuer: {{ .Values.ingress.clusterIssuer }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  tls:
+    - hosts:
+        - {{ $g.host }}
+      secretName: {{ $g.tlsSecretName }}
+  rules:
+    - host: {{ $g.host }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: grafana-service
+                port:
+                  number: 80
+{{- end }}

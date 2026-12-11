@@ -76,3 +76,54 @@ ingress:
 
 # 디스크를 만드는 StorageClass (k3s 기본)
 storageClass: local-path
+
+# 모니터링: Prometheus(메트릭) + Loki(로그) + Alloy(로그 수집) + Grafana(화면)
+# 로컬 monitoring/ 구성과 같은 이미지·대시보드. 모두 2번 서버(nodeSelector)에 둔다
+# 메모리가 빠듯하면 enabled: false로 통째로 끈다 (PVC는 남는다)
+monitoring:
+  enabled: true
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    # Spring 관리 포트(8081). 백엔드에서 management.server.port를 열기 전까지는 수집 실패가 정상
+    target: smartfridge-service:8081
+    retention: 2d
+    retentionSize: 1500MB
+    storage: 2Gi
+    resources:
+      requests:
+        cpu: 20m
+        memory: 150Mi
+      limits:
+        memory: 300Mi
+  loki:
+    image: grafana/loki:3.5.0
+    retention: 48h
+    storage: 2Gi
+    resources:
+      requests:
+        cpu: 20m
+        memory: 100Mi
+      limits:
+        memory: 256Mi
+  alloy:
+    image: grafana/alloy:v1.10.0
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+  grafana:
+    image: grafana/grafana:12.1.0
+    host: grafana.smart-fridge.cloud
+    tlsSecretName: grafana-smart-fridge-cloud-tls
+    # 관리자 비밀번호를 담은 Secret (templates/monitoring-sealed-secret.yaml이 만든다)
+    # 비밀번호는 처음 실행할 때만 적용된다. 그 뒤에는 Grafana 화면에서 바꾼다
+    secretName: grafana-secrets
+    storage: 1Gi
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 192Mi
