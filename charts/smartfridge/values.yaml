@@ -36,7 +36,7 @@ app:
   image:
     repository: ghcr.io/youngkwank/smartfridge-be
     # 백엔드 저장소 CI가 main push 때 커밋 SHA로 자동으로 바꾼다 (손으로 고치지 않는다)
-    tag: ce85dcc4ae247d0b8db4ee47d92a120e5cf07396
+    tag: 5e3f7d97b68d2b8f96b92240f2d867a30a0f38b7
   inviteBaseUrl: https://www.smart-fridge.cloud/invite
   # RDS는 암호화(TLS) 연결만 받는다. application-prod.yml의 datasource url을 덮어쓴다
   # ${DB_HOST}는 Spring이 Secret에서 받은 환경 변수로 채운다
