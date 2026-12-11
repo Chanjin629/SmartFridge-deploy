@@ -12,6 +12,10 @@ spec:
     - name: http
       port: 80
       targetPort: 8080
+    # 관리 포트(actuator). 클러스터 안 Prometheus만 쓴다. Ingress에는 연결하지 않는다
+    - name: management
+      port: 8081
+      targetPort: 8081
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -39,7 +43,10 @@ spec:
         - name: app
           image: "{{ .Values.app.image.repository }}:{{ .Values.app.image.tag }}"
           ports:
-            - containerPort: 8080
+            - name: http
+              containerPort: 8080
+            - name: management
+              containerPort: 8081
           envFrom:
             - secretRef:
                 name: {{ .Values.secretName }}
@@ -54,21 +61,22 @@ spec:
             {{- end }}
           resources:
             {{- toYaml .Values.app.resources | nindent 12 }}
+          # 프로브는 8080의 /livez·/readyz를 본다 (add-additional-paths). actuator를 8081로 나눠도 그대로 둔다
           # 기동이 느린 서버라 최대 5분까지 기다린다. 그동안 liveness는 검사하지 않는다
           startupProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /livez
               port: 8080
             periodSeconds: 10
             failureThreshold: 30
           readinessProbe:
             httpGet:
-              path: /actuator/health/readiness
+              path: /readyz
               port: 8080
             periodSeconds: 10
           livenessProbe:
             httpGet:
-              path: /actuator/health/liveness
+              path: /livez
               port: 8080
             periodSeconds: 20
             failureThreshold: 3
